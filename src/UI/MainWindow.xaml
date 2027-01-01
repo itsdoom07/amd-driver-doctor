@@ -1,0 +1,97 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AMD Driver Doctor" Width="1120" Height="800" MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Page}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{StaticResource Ink}"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Grid Background="{StaticResource Page}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="28,16,24,16">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock x:Name="GpuName" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="DriverLine" Foreground="{StaticResource InkSoft}" FontSize="13" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="SaveButton" Style="{StaticResource QuietButton}" Content="Save report" Margin="0,0,8,0"/>
+          <Button x:Name="UndoButton" Style="{StaticResource QuietButton}" Content="Undo fixes" Margin="0,0,8,0"/>
+          <Button x:Name="ScanButton" Style="{StaticResource QuietButton}" Content="Scan again"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid x:Name="Results" Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="372"/>
+      </Grid.ColumnDefinitions>
+
+      <ScrollViewer x:Name="LeftScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="28,24,24,28">
+          <TextBlock x:Name="Headline" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="27" FontWeight="SemiBold"
+                     TextWrapping="Wrap" LineHeight="34" AutomationProperties.LiveSetting="Polite"/>
+          <TextBlock x:Name="Summary" Foreground="{StaticResource InkSoft}" TextWrapping="Wrap" LineHeight="21" Margin="0,6,0,0" MaxWidth="660"
+                     HorizontalAlignment="Left"/>
+          <StackPanel x:Name="LeadDetails" HorizontalAlignment="Left" MaxWidth="660"/>
+
+          <TextBlock Text="What are you seeing?" FontWeight="SemiBold" Margin="0,22,0,2"/>
+          <TextBlock Text="Windows doesn't record flashes or stutter, so your answer changes the advice." Foreground="{StaticResource InkSoft}"
+                     FontSize="13" TextWrapping="Wrap" Margin="0,0,0,10"/>
+          <WrapPanel x:Name="SymptomChips"/>
+
+          <Border x:Name="ChartCard" Background="{StaticResource Surface}" CornerRadius="8" Padding="18,14,18,12" Margin="0,14,0,0">
+            <StackPanel>
+              <TextBlock x:Name="ChartTitle" FontWeight="SemiBold"/>
+              <ContentControl x:Name="ChartHost" Height="132" Margin="0,8,0,0" Focusable="False"/>
+            </StackPanel>
+          </Border>
+
+          <StackPanel x:Name="Findings" Margin="0,8,0,0"/>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Border Grid.Column="1" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <StackPanel Margin="24,24,20,12">
+            <TextBlock x:Name="FixTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="FixIntro" Foreground="{StaticResource InkSoft}" FontSize="13" TextWrapping="Wrap" LineHeight="19" Margin="0,4,0,0"/>
+          </StackPanel>
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel x:Name="FixList" Margin="24,4,16,16"/>
+          </ScrollViewer>
+          <Border x:Name="FixFooter" Grid.Row="2" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="24,16,20,20">
+            <StackPanel>
+              <CheckBox x:Name="RestorePoint" Style="{StaticResource Tick}" Margin="0,0,0,14" FontSize="13">
+                <TextBlock Text="Also make a Windows restore point" TextWrapping="Wrap"/>
+              </CheckBox>
+              <TextBlock x:Name="FixStep" Foreground="{StaticResource InkSoft}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,10"
+                         Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+              <Button x:Name="ApplyButton" Style="{StaticResource MainButton}"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="Busy" Grid.Row="1" Background="{StaticResource Page}" Visibility="Collapsed">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="320">
+        <TextBlock Text="Checking your graphics setup" FontSize="20" FontWeight="SemiBold" TextAlignment="Center"/>
+        <TextBlock Text="Nothing is changed during a scan." Foreground="{StaticResource InkSoft}" TextAlignment="Center" Margin="0,6,0,20"/>
+        <ProgressBar x:Name="BusyBar" Style="{StaticResource Bar}" Minimum="0" Maximum="1" AutomationProperties.Name="Scan progress"/>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

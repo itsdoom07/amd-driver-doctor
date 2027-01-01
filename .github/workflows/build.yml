@@ -1,0 +1,70 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run tests
+        shell: powershell
+        run: .\test.ps1
+      - name: Build
+        shell: powershell
+        run: .\build.ps1
+      - name: Check the administrator step
+        shell: powershell
+        run: .\tests\administrator-check.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AMDDriverDoctor
+          path: build/AMDDriverDoctor.exe
+          if-no-files-found: error
+
+  # Runs Microsoft's real repair tools through the app. Slow, and not needed for a release.
+  repair:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        shell: powershell
+        run: .\build.ps1
+      - name: Repair Windows
+        shell: powershell
+        run: .\tests\repair-check.ps1
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: AMDDriverDoctor
+      - name: Publish the release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $version = (Get-Item AMDDriverDoctor.exe).VersionInfo.ProductVersion
+          if ("v$version" -ne $env:TAG) { throw "The tag is $env:TAG but the app says $version." }
+          $hash = (Get-FileHash AMDDriverDoctor.exe -Algorithm SHA256).Hash.ToLower()
+          Set-Content SHA256SUMS.txt "$hash  AMDDriverDoctor.exe" -Encoding ascii
+          gh release create $env:TAG AMDDriverDoctor.exe SHA256SUMS.txt --title "AMD Driver Doctor $env:TAG" --notes-file docs/release-notes.md --verify-tag
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
