@@ -62,53 +62,55 @@ namespace AmdDriverDoctor.Fixes
         /// </summary>
         public static void PrepareMachineFolder()
         {
-            string path = Machine;
-            if (Directory.Exists(path)) CheckExisting(path);
+            Protect(Machine, new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
+        }
 
-            SecurityIdentifier administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
-            SecurityIdentifier system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
-            SecurityIdentifier users = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
-            const InheritanceFlags Inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
-
-            DirectorySecurity security = new DirectorySecurity();
-            security.SetAccessRuleProtection(true, false);
-            security.SetOwner(administrators);
-            security.AddAccessRule(new FileSystemAccessRule(administrators, FileSystemRights.FullControl, Inherit,
-                PropagationFlags.None, AccessControlType.Allow));
-            security.AddAccessRule(new FileSystemAccessRule(system, FileSystemRights.FullControl, Inherit,
-                PropagationFlags.None, AccessControlType.Allow));
-            security.AddAccessRule(new FileSystemAccessRule(users, FileSystemRights.ReadAndExecute, Inherit,
-                PropagationFlags.None, AccessControlType.Allow));
-
-            if (Directory.Exists(path)) Directory.SetAccessControl(path, security);
-            else Directory.CreateDirectory(path, security);
-
-            foreach (string child in new[] { "backups", "runs" })
+        /// <summary>Gives the folder and its subfolders to one owner. Others can only read them.</summary>
+        internal static void Protect(string path, SecurityIdentifier owner)
+        {
+            foreach (string folder in new[] { path, Path.Combine(path, "backups"), Path.Combine(path, "runs") })
             {
-                string folder = Path.Combine(path, child);
+                // Each folder needs its own copy. .NET ignores one that was already applied elsewhere.
+                DirectorySecurity rights = OnlyAdministratorsWrite(owner);
                 if (Directory.Exists(folder))
                 {
-                    CheckExisting(folder);
-                    Directory.SetAccessControl(folder, security);
+                    CheckExisting(folder, owner);
+                    Directory.SetAccessControl(folder, rights);
                 }
                 else
                 {
-                    Directory.CreateDirectory(folder, security);
+                    Directory.CreateDirectory(folder, rights);
                 }
             }
+        }
+
+        private static DirectorySecurity OnlyAdministratorsWrite(SecurityIdentifier owner)
+        {
+            DirectorySecurity security = new DirectorySecurity();
+            security.SetAccessRuleProtection(true, false);
+            security.SetOwner(owner);
+            Allow(security, WellKnownSidType.BuiltinAdministratorsSid, FileSystemRights.FullControl);
+            Allow(security, WellKnownSidType.LocalSystemSid, FileSystemRights.FullControl);
+            Allow(security, WellKnownSidType.BuiltinUsersSid, FileSystemRights.ReadAndExecute);
+            return security;
+        }
+
+        private static void Allow(DirectorySecurity security, WellKnownSidType who, FileSystemRights rights)
+        {
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(who, null), rights,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
         }
 
         /// <summary>
         /// Refuses a folder that another user owns. Its owner could swap it for a link while the
         /// rights are being set, and aim the change at a folder that matters.
         /// </summary>
-        internal static void CheckExisting(string path)
+        internal static void CheckExisting(string path, SecurityIdentifier expected)
         {
             if (Links.IsLink(path)) throw new IOException(path + " is a link to another folder. Delete it and try again.");
             SecurityIdentifier owner = Directory.GetAccessControl(path, AccessControlSections.Owner)
                 .GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
-            bool trusted = owner != null && (owner.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) ||
-                                             owner.IsWellKnown(WellKnownSidType.LocalSystemSid));
+            bool trusted = owner != null && (owner == expected || owner.IsWellKnown(WellKnownSidType.LocalSystemSid));
             if (!trusted) throw new IOException(path + " was made by something else. Delete it and try again.");
         }
 

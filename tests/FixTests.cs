@@ -491,16 +491,62 @@ namespace AmdDriverDoctor.Tests
 
     public static class HelperTests
     {
+        private static readonly SecurityIdentifier Administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+
+        private static void SetOwner(string folder, SecurityIdentifier owner)
+        {
+            DirectorySecurity security = Directory.GetAccessControl(folder);
+            security.SetOwner(owner);
+            Directory.SetAccessControl(folder, security);
+        }
+
         public static void AFolderSomeoneElseOwnsIsRefused()
         {
             using (TempFolder temp = new TempFolder())
             {
-                DirectorySecurity security = Directory.GetAccessControl(temp.Path);
-                security.SetOwner(WindowsIdentity.GetCurrent().User);
-                Directory.SetAccessControl(temp.Path, security);
-                Check.Throws<IOException>(delegate { AppFolders.CheckExisting(temp.Path); }, "a folder owned by a user");
+                SetOwner(temp.Path, WindowsIdentity.GetCurrent().User);
+                Check.Throws<IOException>(delegate { AppFolders.CheckExisting(temp.Path, Administrators); }, "a folder owned by a user");
             }
-            AppFolders.CheckExisting(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData));
+            AppFolders.CheckExisting(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), Administrators);
+        }
+
+        public static void EveryExistingFolderGetsTheStrictRights()
+        {
+            using (TempFolder temp = new TempFolder())
+            {
+                // A normal user can't give folders to administrators, so the test user stands in for them.
+                SecurityIdentifier me = WindowsIdentity.GetCurrent().User;
+                string root = Path.Combine(temp.Path, "app");
+                string[] folders = { root, Path.Combine(root, "backups"), Path.Combine(root, "runs") };
+                foreach (string folder in folders)
+                {
+                    Directory.CreateDirectory(folder);
+                    SetOwner(folder, me);
+                    DirectorySecurity loose = Directory.GetAccessControl(folder);
+                    loose.AddAccessRule(new FileSystemAccessRule(me, FileSystemRights.FullControl, AccessControlType.Allow));
+                    Directory.SetAccessControl(folder, loose);
+                }
+                try
+                {
+                    AppFolders.Protect(root, me);
+                    foreach (string folder in folders)
+                    {
+                        DirectorySecurity now = Directory.GetAccessControl(folder);
+                        Check.True(now.AreAccessRulesProtected, "no rights are inherited by " + Path.GetFileName(folder));
+                        Check.Equal(3, now.GetAccessRules(true, true, typeof(SecurityIdentifier)).Count, "rules on " + Path.GetFileName(folder));
+                    }
+                }
+                finally
+                {
+                    foreach (string folder in folders)
+                    {
+                        // Back to inherited rights, so the temporary folder can be deleted.
+                        DirectorySecurity open = new DirectorySecurity();
+                        open.SetAccessRuleProtection(false, false);
+                        Directory.SetAccessControl(folder, open);
+                    }
+                }
+            }
         }
 
         public static void AFailedProgressWriteIsNotAnError()
